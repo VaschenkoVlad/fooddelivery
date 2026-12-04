@@ -60,7 +60,8 @@ specs/003-guice-sqlite-storage/
 │   ├── basket-item-storage-service.md
 │   └── basket-items-web-page.md
 ├── checklists/
-│   └── requirements.md
+│   ├── requirements.md
+│   └── di-storage.md
 └── tasks.md            # створює /speckit-tasks
 ```
 
