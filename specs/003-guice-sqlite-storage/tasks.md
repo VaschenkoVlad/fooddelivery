@@ -4,6 +4,8 @@
 
 **Передумови**: `plan.md`, `spec.md`; додатково враховано `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `checklists/` і документи `docs/`.
 
+**Покриття FR-003**: перелік зв'язків і вибір уже записано в `spec.md` (розділ «Обраний зв'язок і спосіб впровадження залежності»), окреме завдання не потрібне.
+
 **Тестування**: Тестовий фреймворк не додається. Перевірка виконується командами з `quickstart.md` і окремим завданням порівняння виводу сценаріїв з еталоном практичної роботи №2.
 
 **Організація**: Завдання згруповано за історіями користувача. Історію 3 (Maven) виконують першою, бо без `pom.xml` неможливо підключити Google Guice і драйвер SQLite.
@@ -19,8 +21,8 @@
 **Мета**: Перетворити проєкт на Maven-проєкт і зафіксувати еталон виводу.
 
 - [ ] T001 Зберегти еталонний вивід прототипу практичної роботи №2 (компіляція `javac` з `src/`) у тимчасовий файл поза репозиторієм для порівняння в T019
-- [ ] T002 [US3] Перенести 13 наявних файлів з `src/` до `src/main/java/` командою `git mv`, не змінюючи назв класів і типового пакета
-- [ ] T003 [US3] Створити `pom.xml` з `groupId` `ua.fooddelivery`, `artifactId` `fooddelivery`, Java 21, кодуванням UTF-8, залежностями `com.google.inject:guice:7.0.0` і `org.xerial:sqlite-jdbc:3.54.1.0`, плагінами `maven-compiler-plugin` 3.14.0 і `exec-maven-plugin` 3.6.3 (`mainClass` = `Main`)
+- [ ] T002 [US3] Перенести 13 наявних файлів з `src/` до `src/main/java/` командою `git mv`, не змінюючи назв класів і типового пакета (FR-001)
+- [ ] T003 [US3] Створити `pom.xml` з `groupId` `ua.fooddelivery`, `artifactId` `fooddelivery`, Java 21, кодуванням UTF-8, залежностями `com.google.inject:guice:7.0.0` і `org.xerial:sqlite-jdbc:3.54.1.0`, плагінами `maven-compiler-plugin` 3.14.0 і `exec-maven-plugin` 3.6.3 (`mainClass` = `Main`) (FR-001, FR-002)
 - [ ] T004 [US3] Перевірити, що `.gitignore` містить `target/`, і що `mvn clean compile` збирає перенесені класи без змін коду
 
 **Контрольна точка**: `mvn clean compile exec:java` виводить ті самі чотири сценарії, що й практична робота №2.
@@ -45,7 +47,7 @@
 
 **Незалежна перевірка**: Після запуску таблиця `basket_items` у `target/fooddelivery.db` містить 4 позиції з `data-model.md`.
 
-- [ ] T008 [US1] Змінити `src/main/java/Order.java`: поле `final BasketItemStorageService basketItemStorage`, конструктор з `@Inject` і `@Named` для ідентифікатора й часу, виклик `basketItemStorage.saveBasketItem(id, items.size(), item)` після успішного додавання в `addItem(BasketItem)` (FR-006, FR-007)
+- [ ] T008 [US1] Змінити `src/main/java/Order.java`: поле `final BasketItemStorageService basketItemStorage`, конструктор з `@Inject` і `@Named` для ідентифікатора й часу, виклик `basketItemStorage.saveBasketItem(id, items.size(), item)` після успішного додавання в `addItem(BasketItem)`; перевантаження `addItem(dishName, quantity)` і далі делегує до `addItem(BasketItem)`, тому теж зберігає позицію (FR-006, FR-007, US1 сценарії 2–3)
 - [ ] T009 [P] [US1] Створити `src/main/java/OrderModule.java`, що успадковує `AbstractModule` і прив'язує значення конструктора одного замовлення без прив'язки служб (FR-008)
 - [ ] T010 [US1] Змінити `src/main/java/Main.java`: створити `Injector` викликом `Guice.createInjector(new FoodDeliveryModule())`, отримувати кожне `Order` через `injector.createChildInjector(new OrderModule(...)).getInstance(Order.class)`, не змінюючи повідомлень сценаріїв (FR-008, FR-010)
 - [ ] T011 [US1] Обробити в `src/main/java/Main.java` неможливість відкрити з'єднання з базою даних: вивести повідомлення «Відмова: …» і завершити програму (FR-015)
@@ -74,7 +76,7 @@
 **Незалежна перевірка**: Команди з `README.md` збирають і запускають проєкт; діаграми відповідають коду.
 
 - [ ] T014 [US3] Переписати `README.md`: опис функції, вимоги (JDK 21, Maven), команди `chcp 65001`, `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`, `mvn clean compile exec:java`, шлях до `target/basket-items.html` і `target/fooddelivery.db` (FR-011)
-- [ ] T015 [P] [US3] Оновити `docs/class.mmd`: `BasketItemStorageService`, `SqliteBasketItemStorageService`, `FoodDeliveryModule` і `OrderModule` як нащадки `AbstractModule`, `Injector`, `BasketItemsWebPage`, новий конструктор `Order`, зв'язки реалізації та залежності (FR-012)
+- [ ] T015 [P] [US3] Оновити `docs/class.mmd`: `BasketItemStorageService`, `SqliteBasketItemStorageService`, `FoodDeliveryModule` і `OrderModule` як нащадки `AbstractModule`, `Injector`, `BasketItemsWebPage`, новий конструктор `Order`, змінені методи `Main` (параметр `Injector`, `createOrder(...)`, `publishBasketItemsPage(...)`), зв'язки реалізації та залежності (FR-012)
 - [ ] T016 [P] [US3] Оновити `docs/sequence.mmd`: `Guice.createInjector`, `configure()` і `bind(...).to(...)`, `createChildInjector`, `getInstance(Order.class)`, `provideConnection()`, створення `SqliteBasketItemStorageService` і `Order` з впровадженою залежністю, виклик `saveBasketItem(...)`, читання й запис вебсторінки (FR-013)
 - [ ] T017 [P] [US3] Додати до `docs/crc.xlsx` картки нових класів і оновити картки `Order` та `Main` (FR-016)
 
