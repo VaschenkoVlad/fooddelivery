@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Кошик замовлення: служба доставки їжі</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="terminal-header">
+    <h1>СЛУЖБА ДОСТАВКИ ЇЖІ</h1>
+    <p class="prompt">fooddelivery:~$ кошик замовлення <span id="order-id">...</span></p>
+</header>
+
+<main>
+    <section>
+        <h2>Позиції кошика</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Страва</th>
+                <th>Кількість</th>
+                <th>Ціна одиниці, грн</th>
+                <th>Дії</th>
+            </tr>
+            </thead>
+            <tbody id="items"></tbody>
+        </table>
+    </section>
+
+    <section>
+        <h2 id="form-title">Нова позиція</h2>
+        <!-- novalidate: дані перевіряє лише сервер -->
+        <form id="item-form" novalidate>
+            <label>Страва
+                <input id="dish-name" name="dishName" type="text" autocomplete="off">
+            </label>
+            <label>Кількість
+                <input id="quantity" name="quantity" type="number" step="1">
+            </label>
+            <label>Ціна одиниці, грн
+                <input id="unit-price" name="unitPrice" type="number" step="0.01">
+            </label>
+            <div class="form-buttons">
+                <button type="submit" id="submit-button" class="button">Додати</button>
+                <button type="button" id="cancel-button" class="button button-secondary" hidden>Скасувати</button>
+            </div>
+        </form>
+    </section>
+
+    <section>
+        <h2>Відповідь сервера</h2>
+        <p id="message" class="message" role="status">Очікую на дію користувача.</p>
+    </section>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>

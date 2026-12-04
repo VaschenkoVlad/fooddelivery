@@ -11,10 +11,10 @@ public final class BasketItem {
             throw new IllegalArgumentException("Назва страви не може бути порожньою.");
         }
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Кількість має бути додатною.");
+            throw new IllegalArgumentException("Кількість має бути цілим числом, більшим за 0.");
         }
         if (!Double.isFinite(unitPrice) || unitPrice <= 0) {
-            throw new IllegalArgumentException("Ціна має бути скінченним додатним числом.");
+            throw new IllegalArgumentException("Ціна одиниці має бути числом, більшим за 0.");
         }
         this.dishName = dishName.trim();
         this.quantity = quantity;

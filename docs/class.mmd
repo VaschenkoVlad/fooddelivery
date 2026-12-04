@@ -1,230 +1,308 @@
 classDiagram
-    class IDeliveryStatus {
-        <<interface>>
-        +getDeliveryStatus() String
+    namespace model {
+        class IDeliveryStatus {
+            <<interface>>
+            +getDeliveryStatus() String
+        }
+
+        class OrderStatus {
+            <<enumeration>>
+            Draft
+            Submitted
+            Accepted
+            Preparing
+            ReadyForPickup
+            AwaitingCourier
+            InTransit
+            Delivered
+            Rejected
+            Cancelled
+            PickupFailed
+            +getDisplayName() String
+        }
+
+        class DeliveryStatus {
+            <<enumeration>>
+            AwaitingCourier
+            InTransit
+            Delivered
+            PickupFailed
+        }
+
+        class DeliveryParticipant {
+            <<abstract>>
+            -id: String
+            -name: String
+            +DeliveryParticipant(id: String, name: String)
+            +getId() String
+            +getName() String
+            +getDeliveryStatus()* String
+            #requireText(value: String, fieldName: String)$ String
+        }
+
+        class Customer {
+            -address: String
+            +Customer(id: String, name: String, address: String)
+            +placeOrder(order: Order) void
+            +submitReview(delivery: Delivery, rating: int, comment: String) Review
+            +getAddress() String
+            +getDeliveryStatus() String
+        }
+
+        class Courier {
+            -availability: boolean
+            -assignedDelivery: Delivery
+            +Courier(id: String, name: String, availability: boolean)
+            +acceptDelivery(delivery: Delivery) void
+            +updateDeliveryStatus(status: String) void
+            +isAvailable() boolean
+            +getDeliveryStatus() String
+        }
+
+        class PartnerRestaurant {
+            +PartnerRestaurant(id: String, name: String)
+            +confirmOrder(order: Order) void
+            +rejectOrder(order: Order, reason: String) void
+            +startPreparing(order: Order) void
+            +markReady(order: Order) void
+            +getDeliveryStatus() String
+            -requireOwnOrder(order: Order) void
+        }
+
+        class Order {
+            -TIME_PATTERN: Pattern$
+            -DEFAULT_UNIT_PRICE: double$
+            -id: String
+            -customer: Customer
+            -restaurant: PartnerRestaurant
+            -requestedDeliveryTime: String
+            -items: List~BasketItem~
+            -status: OrderStatus
+            -delivery: Delivery
+            -basketItemStorage: BasketItemStorageService
+            +Order(id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String, basketItemStorage: BasketItemStorageService)
+            +listBasketItems() OperationResult
+            +addBasketItem(item: BasketItem) OperationResult
+            +updateBasketItem(dishName: String, item: BasketItem) OperationResult
+            +deleteBasketItem(dishName: String) OperationResult
+            +addItem(item: BasketItem) Order
+            +addItem(dishName: String, quantity: int) Order
+            +submit() void
+            +confirm() void
+            +startPreparing() void
+            +markReady() void
+            +reject(reason: String) void
+            +cancel() void
+            +getStatus() OrderStatus
+            +getItems() List~BasketItem~
+            +getCustomer() Customer
+            +getRestaurant() PartnerRestaurant
+            +getRequestedDeliveryTime() String
+            +getDelivery() Delivery
+            +getId() String
+            -syncItems() void
+            -changeForbidden() OperationResult
+            -notFound(dishName: String) OperationResult
+            -storageFailure(e: StorageException) OperationResult
+            -isAvailableDeliveryTime(time: String)$ boolean
+            ~markAwaitingCourier() void
+            ~markInTransit() void
+            ~markPickupFailed() void
+            ~markDelivered() void
+            ~attachDelivery(delivery: Delivery) void
+        }
+
+        class BasketItem {
+            -dishName: String
+            -quantity: int
+            -unitPrice: double
+            +BasketItem(dishName: String, quantity: int, unitPrice: double)
+            +getDishName() String
+            +getQuantity() int
+            +getUnitPrice() double
+        }
+
+        class Delivery {
+            -id: String
+            -order: Order
+            -mappingService: MappingService
+            -status: DeliveryStatus
+            -trackingDetails: String
+            -obstacleReported: boolean
+            -courier: Courier
+            -review: Review
+            +Delivery(id: String, order: Order, mappingService: MappingService)
+            +start() void
+            +updateStatus(status: String) void
+            +complete() void
+            +reportObstacle(reason: String) void
+            +getStatus() DeliveryStatus
+            +getTrackingDetails() String
+            +getOrder() Order
+            +getCourier() Courier
+            +getReview() Review
+            +getMappingService() MappingService
+            +getId() String
+            ~assignCourier(courier: Courier) boolean
+            ~awaitCourier() void
+            ~registerReview(review: Review) void
+        }
+
+        class MappingService {
+            +MappingService()
+            +getRouteDetails(origin: String, destination: String) String
+        }
+
+        class Review {
+            -id: String
+            -customer: Customer
+            -delivery: Delivery
+            -rating: int
+            -comment: String
+            +Review(id: String, customer: Customer, delivery: Delivery, rating: int, comment: String)
+            +getRating() int
+            +getComment() String
+            +getId() String
+            +getCustomer() Customer
+            +getDelivery() Delivery
+        }
+
+        class BasketItemStorageService {
+            <<interface>>
+            +findBasketItems(orderId: String) List~BasketItem~
+            +containsBasketItem(orderId: String, dishName: String) boolean
+            +addBasketItem(orderId: String, item: BasketItem) void
+            +updateBasketItem(orderId: String, item: BasketItem) boolean
+            +deleteBasketItem(orderId: String, dishName: String) boolean
+        }
+
+        class OperationResult {
+            -success: boolean
+            -reason: FailureReason
+            -message: String
+            -items: List~BasketItem~
+            -OperationResult(success: boolean, reason: FailureReason, message: String, items: List~BasketItem~)
+            +success(message: String)$ OperationResult
+            +listed(items: List~BasketItem~)$ OperationResult
+            +failure(reason: FailureReason, message: String)$ OperationResult
+            +isSuccess() boolean
+            +getReason() FailureReason
+            +getMessage() String
+            +getItems() List~BasketItem~
+        }
+
+        class FailureReason {
+            <<enumeration>>
+            VALIDATION
+            NOT_FOUND
+            FORBIDDEN
+            STORAGE_ERROR
+        }
+
+        class StorageException {
+            +StorageException(message: String, cause: Throwable)
+        }
     }
 
-    class OrderStatus {
-        <<enumeration>>
-        Draft
-        Submitted
-        Accepted
-        Preparing
-        ReadyForPickup
-        AwaitingCourier
-        InTransit
-        Delivered
-        Rejected
-        Cancelled
-        PickupFailed
-        +getDisplayName() String
+    namespace view {
+        class FoodDeliveryWebView {
+            +list(orderId: String, result: OperationResult) ApiResponse
+            +added(result: OperationResult) ApiResponse
+            +updated(result: OperationResult) ApiResponse
+            +deleted(result: OperationResult) ApiResponse
+            -message(result: OperationResult, successStatus: int) ApiResponse
+            -failure(result: OperationResult) ApiResponse
+            -statusOf(reason: FailureReason) int
+        }
+
+        class ApiResponse {
+            <<record>>
+            +status: int
+            +body: Object
+        }
+
+        class BasketItemRow {
+            <<record>>
+            +dishName: String
+            +quantity: int
+            +unitPrice: double
+        }
+
+        class BasketListBody {
+            <<record>>
+            +orderId: String
+            +items: List~BasketItemRow~
+        }
+
+        class MessageBody {
+            <<record>>
+            +message: String
+        }
     }
 
-    class DeliveryStatus {
-        <<enumeration>>
-        AwaitingCourier
-        InTransit
-        Delivered
-        PickupFailed
+    namespace controller {
+        class FoodDeliveryController {
+            -order: Order
+            -view: FoodDeliveryWebView
+            +FoodDeliveryController(order: Order, view: FoodDeliveryWebView)
+            +list() ApiResponse
+            +add(dishName: String, quantity: int, unitPrice: double) ApiResponse
+            +update(id: String, dishName: String, quantity: int, unitPrice: double) ApiResponse
+            +delete(id: String) ApiResponse
+        }
     }
 
-    class DeliveryParticipant {
-        <<abstract>>
-        -id: String
-        -name: String
-        +DeliveryParticipant(id: String, name: String)
-        +getId() String
-        +getName() String
-        +getDeliveryStatus()* String
-        #requireText(value: String, fieldName: String)$ String
-    }
+    namespace infrastructure {
+        class WebServer {
+            <<interface>>
+            +start(controller: FoodDeliveryController, port: int) void
+        }
 
-    class Customer {
-        -address: String
-        +Customer(id: String, name: String, address: String)
-        +placeOrder(order: Order) void
-        +submitReview(delivery: Delivery, rating: int, comment: String) Review
-        +getAddress() String
-        +getDeliveryStatus() String
-    }
+        class JavalinWebServer {
+            -API: String$
+            -json: ObjectMapper
+            +start(controller: FoodDeliveryController, port: int) void
+            -readBody(ctx: Context) JsonNode
+            -text(body: JsonNode, field: String)$ String
+            -integer(body: JsonNode, field: String)$ int
+            -number(body: JsonNode, field: String)$ double
+            -respond(ctx: Context, response: ApiResponse)$ void
+        }
 
-    class Courier {
-        -availability: boolean
-        -assignedDelivery: Delivery
-        +Courier(id: String, name: String, availability: boolean)
-        +acceptDelivery(delivery: Delivery) void
-        +updateDeliveryStatus(status: String) void
-        +isAvailable() boolean
-        +getDeliveryStatus() String
-    }
+        class SqliteBasketItemStorageService {
+            -connection: Connection
+            +SqliteBasketItemStorageService(connection: Connection)
+            -createTableIfMissing() void
+            +findBasketItems(orderId: String) List~BasketItem~
+            +containsBasketItem(orderId: String, dishName: String) boolean
+            +addBasketItem(orderId: String, item: BasketItem) void
+            +updateBasketItem(orderId: String, item: BasketItem) boolean
+            +deleteBasketItem(orderId: String, dishName: String) boolean
+        }
 
-    class PartnerRestaurant {
-        +PartnerRestaurant(id: String, name: String)
-        +confirmOrder(order: Order) void
-        +rejectOrder(order: Order, reason: String) void
-        +startPreparing(order: Order) void
-        +markReady(order: Order) void
-        +getDeliveryStatus() String
-        -requireOwnOrder(order: Order) void
-    }
+        class FoodDeliveryModule {
+            ~DATABASE_URL: String$
+            #configure() void
+            ~provideConnection() Connection
+        }
 
-    class Order {
-        -TIME_PATTERN: Pattern$
-        -DEFAULT_UNIT_PRICE: double$
-        -id: String
-        -customer: Customer
-        -restaurant: PartnerRestaurant
-        -requestedDeliveryTime: String
-        -items: List~BasketItem~
-        -status: OrderStatus
-        -delivery: Delivery
-        -basketItemStorage: BasketItemStorageService
-        +Order(id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String, basketItemStorage: BasketItemStorageService)
-        +addItem(item: BasketItem) Order
-        +addItem(dishName: String, quantity: int) Order
-        +submit() void
-        +confirm() void
-        +startPreparing() void
-        +markReady() void
-        +reject(reason: String) void
-        +cancel() void
-        +getStatus() OrderStatus
-        +getItems() List~BasketItem~
-        +getCustomer() Customer
-        +getRestaurant() PartnerRestaurant
-        +getRequestedDeliveryTime() String
-        +getDelivery() Delivery
-        +getId() String
-        -isAvailableDeliveryTime(time: String)$ boolean
-        ~markAwaitingCourier() void
-        ~markInTransit() void
-        ~markPickupFailed() void
-        ~markDelivered() void
-        ~attachDelivery(delivery: Delivery) void
-    }
-
-    class BasketItem {
-        -dishName: String
-        -quantity: int
-        -unitPrice: double
-        +BasketItem(dishName: String, quantity: int, unitPrice: double)
-        +getDishName() String
-        +getQuantity() int
-        +getUnitPrice() double
-    }
-
-    class Delivery {
-        -id: String
-        -order: Order
-        -mappingService: MappingService
-        -status: DeliveryStatus
-        -trackingDetails: String
-        -obstacleReported: boolean
-        -courier: Courier
-        -review: Review
-        +Delivery(id: String, order: Order, mappingService: MappingService)
-        +start() void
-        +updateStatus(status: String) void
-        +complete() void
-        +reportObstacle(reason: String) void
-        +getStatus() DeliveryStatus
-        +getTrackingDetails() String
-        +getOrder() Order
-        +getCourier() Courier
-        +getReview() Review
-        +getMappingService() MappingService
-        +getId() String
-        ~assignCourier(courier: Courier) boolean
-        ~awaitCourier() void
-        ~registerReview(review: Review) void
-    }
-
-    class MappingService {
-        +MappingService()
-        +getRouteDetails(origin: String, destination: String) String
-    }
-
-    class Review {
-        -id: String
-        -customer: Customer
-        -delivery: Delivery
-        -rating: int
-        -comment: String
-        +Review(id: String, customer: Customer, delivery: Delivery, rating: int, comment: String)
-        +getRating() int
-        +getComment() String
-        +getId() String
-        +getCustomer() Customer
-        +getDelivery() Delivery
+        class OrderModule {
+            -orderId: String
+            -customer: Customer
+            -restaurant: PartnerRestaurant
+            -requestedDeliveryTime: String
+            +OrderModule(orderId: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)
+            #configure() void
+        }
     }
 
     class Main {
-        -WEB_PAGE: Path$
+        -PORT: int$
         -Main()
         +main(args: String[])$ void
         -createOrder(injector: Injector, id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)$ Order
-        -demonstrateSuccessfulDelivery(injector: Injector)$ void
-        -demonstrateEmptyBasket(injector: Injector)$ void
-        -demonstrateRestaurantRejection(injector: Injector)$ void
-        -demonstratePickupFailure(injector: Injector)$ void
-        -publishBasketItemsPage(injector: Injector)$ void
+        -startServer(server: WebServer, controller: FoodDeliveryController)$ void
         -refusalMessage(error: RuntimeException)$ String
-        -printScenario(title: String)$ void
-    }
-
-    class BasketItemStorageService {
-        <<interface>>
-        +saveBasketItem(orderId: String, lineNumber: int, item: BasketItem) void
-        +findBasketItemsByOrder() Map~String, List~BasketItem~~
-    }
-
-    class SqliteBasketItemStorageService {
-        -connection: Connection
-        +SqliteBasketItemStorageService(connection: Connection)
-        -createTableIfMissing() void
-        +saveBasketItem(orderId: String, lineNumber: int, item: BasketItem) void
-        +findBasketItemsByOrder() Map~String, List~BasketItem~~
-    }
-
-    class AbstractModule {
-        <<abstract>>
-        #configure()* void
-        #bind(type: Class) LinkedBindingBuilder
-    }
-
-    class FoodDeliveryModule {
-        ~DATABASE_URL: String$
-        #configure() void
-        ~provideConnection() Connection
-    }
-
-    class OrderModule {
-        -orderId: String
-        -customer: Customer
-        -restaurant: PartnerRestaurant
-        -requestedDeliveryTime: String
-        +OrderModule(orderId: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)
-        #configure() void
-    }
-
-    class Guice {
-        +createInjector(modules: Module[])$ Injector
-    }
-
-    class Injector {
-        <<interface>>
-        +getInstance(type: Class~T~) T
-        +createChildInjector(modules: Module[]) Injector
-    }
-
-    class Connection {
-        <<interface>>
-    }
-
-    class BasketItemsWebPage {
-        +write(itemsByOrder: Map~String, List~BasketItem~~, file: Path) void
-        -money(value: double)$ String
-        -escape(text: String)$ String
     }
 
     DeliveryParticipant <|-- Customer
@@ -248,42 +326,41 @@ classDiagram
     Customer ..> Order : оформлює
     Customer ..> Delivery : оцінює
     PartnerRestaurant ..> Order : опрацьовує
-    Main ..> Customer : створює
-    Main ..> PartnerRestaurant : створює
-    Main ..> Courier : створює
-    Main ..> Order : отримує з Injector
-    Main ..> BasketItem : створює
-    Main ..> Delivery : створює
-    Main ..> MappingService : створює
-    Main ..> OrderStatus : показує стан
-    Main ..> Guice : createInjector()
-    Main ..> Injector : getInstance(...)
-    Main ..> FoodDeliveryModule : створює
-    Main ..> OrderModule : створює
-    Main ..> BasketItemStorageService : читає позиції
-    Main ..> BasketItemsWebPage : створює
 
+    Order --> BasketItemStorageService : через @Inject-конструктор
+    Order ..> OperationResult : повертає
+    Order ..> StorageException : перехоплює
+    OperationResult --> FailureReason : причина відмови
     BasketItemStorageService <|.. SqliteBasketItemStorageService : реалізує
-    AbstractModule <|-- FoodDeliveryModule
-    AbstractModule <|-- OrderModule
-    Order ..> BasketItemStorageService : saveBasketItem() через @Inject-конструктор
-    FoodDeliveryModule ..> BasketItemStorageService : bind(...)
-    FoodDeliveryModule ..> SqliteBasketItemStorageService : .to(...)
-    FoodDeliveryModule ..> Connection : @Provides
-    SqliteBasketItemStorageService --> Connection : SQL-запити
     SqliteBasketItemStorageService ..> BasketItem : зберігає й читає
-    OrderModule ..> Customer : bind(...).toInstance(...)
-    OrderModule ..> PartnerRestaurant : bind(...).toInstance(...)
-    Guice ..> Injector : створює
-    Injector ..> AbstractModule : configure()
-    Injector ..> Order : створює й впроваджує залежність
-    Injector ..> SqliteBasketItemStorageService : створює (Singleton)
-    BasketItemsWebPage ..> BasketItem : формує таблицю
+    SqliteBasketItemStorageService ..> StorageException : кидає
 
-    note for DeliveryParticipant "getId() і getName() є final. Customer, Courier і PartnerRestaurant перевизначають getDeliveryStatus()."
-    note for Order "Constructor Injection: @Inject-конструктор, поле basketItemStorage final;<br>addItem(item) викликає saveBasketItem(id, items.size(), item).<br>addItem(item) та addItem(dishName, quantity) — перевантажені варіанти.<br>Подати можна лише непорожній кошик із часом HH:mm від 10:00 до 22:00."
-    note for Review "Одна оцінка 1–5 на доставку; відгук дозволений лише після Delivered."
-    note for Delivery "MappingService передається через конструктор; маршрут імітується. Перешкода блокує завершення до відновлення."
-    note for Main "Створює Injector з FoodDeliveryModule,<br>отримує кожне Order через getInstance(Order.class),<br>запускає 4 сценарії й записує target/basket-items.html."
-    note for FoodDeliveryModule "bind(BasketItemStorageService.class)<br>.to(SqliteBasketItemStorageService.class)<br>.in(Singleton.class)<br>@Provides @Singleton Connection:<br>jdbc:sqlite:target/fooddelivery.db"
-    note for SqliteBasketItemStorageService "Єдиний клас із SQL: CREATE TABLE,<br>INSERT ... ON CONFLICT, SELECT<br>для таблиці basket_items."
+    FoodDeliveryController --> Order : модель
+    FoodDeliveryController --> FoodDeliveryWebView : вигляд
+    FoodDeliveryController ..> BasketItem : створює зі значень запиту
+    FoodDeliveryWebView ..> OperationResult : перетворює
+    FoodDeliveryWebView ..> ApiResponse : створює
+    FoodDeliveryWebView ..> BasketListBody : список
+    FoodDeliveryWebView ..> MessageBody : повідомлення
+    BasketListBody *-- BasketItemRow
+
+    WebServer <|.. JavalinWebServer : реалізує
+    JavalinWebServer --> FoodDeliveryController : маршрути
+    JavalinWebServer ..> ApiResponse : записує в JSON
+    FoodDeliveryModule ..> WebServer : bind(...).to(JavalinWebServer)
+    FoodDeliveryModule ..> BasketItemStorageService : bind(...).to(SqliteBasketItemStorageService)
+    OrderModule ..> Customer : toInstance(...)
+    OrderModule ..> PartnerRestaurant : toInstance(...)
+
+    Main ..> FoodDeliveryModule : createInjector(...)
+    Main ..> OrderModule : createChildInjector(...)
+    Main ..> Order : отримує з Injector
+    Main ..> FoodDeliveryWebView : створює
+    Main ..> FoodDeliveryController : створює
+    Main ..> WebServer : отримує з Injector і запускає
+
+    note for Order "Модель перевіряє правила R1–R7 і повертає OperationResult без кодів HTTP.<br>Порядок: R1–R3 у конструкторі BasketItem, далі R5 (Чернетка), R6 (є позиція),<br>R7 (назва в тілі = {id}), R4 (страва не повторюється, за даними бази).<br>Після кожної зміни syncItems() читає позиції з бази даних."
+    note for FoodDeliveryWebView "Коди стану: читання, зміна, видалення 200; додавання 201;<br>VALIDATION 400, NOT_FOUND 404, FORBIDDEN 409, STORAGE_ERROR 500."
+    note for JavalinWebServer "Єдиний клас з Javalin і Jackson: статичні файли /public,<br>GET і POST /api/fooddelivery, PUT і DELETE /api/fooddelivery/{id}."
+    note for SqliteBasketItemStorageService "Єдиний клас із SQL для таблиці basket_items."
+    note for Main "Order з Injector (OrderModule), контролер і вигляд через new,<br>WebServer з Injector, запуск на порту 8080. Консольних сценаріїв немає."

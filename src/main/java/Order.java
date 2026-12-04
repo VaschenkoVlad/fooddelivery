@@ -3,6 +3,7 @@ import com.google.inject.name.Named;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,15 +34,106 @@ public final class Order {
                 "Сервіс збереження позицій кошика не може бути null.");
     }
 
+    /** Метод задач 002–003: додає позицію за тими самими правилами, що й вебінтерфейс. */
     public Order addItem(BasketItem item) {
+        OperationResult result = addBasketItem(item);
+        if (!result.isSuccess()) {
+            throw new IllegalStateException(result.getMessage());
+        }
+        return this;
+    }
+
+    /** Читання: повертає позиції кошика, збережені в базі даних. */
+    public OperationResult listBasketItems() {
+        try {
+            syncItems();
+            return OperationResult.listed(items);
+        } catch (StorageException e) {
+            return storageFailure(e);
+        }
+    }
+
+    /** Додавання: R5 (стан «Чернетка») → R4 (страва не повторюється). R1–R3 перевірив конструктор BasketItem. */
+    public OperationResult addBasketItem(BasketItem item) {
         Objects.requireNonNull(item, "Позиція кошика не може бути null.");
         if (status != OrderStatus.Draft) {
-            throw new IllegalStateException("Позиції можна додавати лише до чернетки замовлення.");
+            return changeForbidden();
         }
-        items.add(item);
-        // Ціле композиції передає частину на збереження через інтерфейс сервісу
-        basketItemStorage.saveBasketItem(id, items.size(), item);
-        return this;
+        try {
+            if (basketItemStorage.containsBasketItem(id, item.getDishName())) {
+                return OperationResult.failure(FailureReason.VALIDATION, "Страва «" + item.getDishName()
+                        + "» уже є в кошику. Змініть кількість наявної позиції.");
+            }
+            // Ціле композиції передає частину на збереження через інтерфейс сервісу
+            basketItemStorage.addBasketItem(id, item);
+            syncItems();
+            return OperationResult.success("Позицію «" + item.getDishName()
+                    + "» додано до кошика замовлення " + id + ".");
+        } catch (StorageException e) {
+            return storageFailure(e);
+        }
+    }
+
+    /** Виправлення: R5 → R6 (позиція існує) → R7 (назву не змінено); змінюються кількість і ціна. */
+    public OperationResult updateBasketItem(String dishName, BasketItem item) {
+        Objects.requireNonNull(item, "Позиція кошика не може бути null.");
+        if (status != OrderStatus.Draft) {
+            return changeForbidden();
+        }
+        String name = dishName == null ? "" : dishName.trim();
+        try {
+            if (!basketItemStorage.containsBasketItem(id, name)) {
+                return notFound(name);
+            }
+            if (!item.getDishName().equals(name)) {
+                return OperationResult.failure(FailureReason.VALIDATION, "Назву страви змінювати не можна: у запиті «"
+                        + item.getDishName() + "», а позиція «" + name + "». Видаліть позицію й додайте нову.");
+            }
+            basketItemStorage.updateBasketItem(id, item);
+            syncItems();
+            return OperationResult.success(String.format(Locale.ROOT, "Позицію «%s» змінено: %d шт. × %.2f грн.",
+                    name, item.getQuantity(), item.getUnitPrice()));
+        } catch (StorageException e) {
+            return storageFailure(e);
+        }
+    }
+
+    /** Видалення: R5 → R6; інших даних позиція не має, номери решти позицій не змінюються. */
+    public OperationResult deleteBasketItem(String dishName) {
+        if (status != OrderStatus.Draft) {
+            return changeForbidden();
+        }
+        String name = dishName == null ? "" : dishName.trim();
+        try {
+            if (!basketItemStorage.deleteBasketItem(id, name)) {
+                return notFound(name);
+            }
+            syncItems();
+            return OperationResult.success("Позицію «" + name + "» видалено з кошика замовлення " + id + ".");
+        } catch (StorageException e) {
+            return storageFailure(e);
+        }
+    }
+
+    // Джерело даних — база даних: колекція items повторює збережені позиції замовлення
+    private void syncItems() {
+        List<BasketItem> stored = basketItemStorage.findBasketItems(id);
+        items.clear();
+        items.addAll(stored);
+    }
+
+    private OperationResult changeForbidden() {
+        return OperationResult.failure(FailureReason.FORBIDDEN, "Змінювати кошик можна лише для замовлення у стані «"
+                + OrderStatus.Draft.getDisplayName() + "». Поточний стан: " + status.getDisplayName() + ".");
+    }
+
+    private OperationResult notFound(String dishName) {
+        return OperationResult.failure(FailureReason.NOT_FOUND,
+                "Позиції «" + dishName + "» немає в кошику замовлення " + id + ".");
+    }
+
+    private OperationResult storageFailure(StorageException e) {
+        return OperationResult.failure(FailureReason.STORAGE_ERROR, "Відмова бази даних: " + e.getMessage() + ".");
     }
 
     public Order addItem(String dishName, int quantity) {

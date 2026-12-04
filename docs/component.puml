@@ -1,0 +1,49 @@
+@startuml
+title Служба доставки їжі: вебінтерфейс кошика за шаблоном MVC
+
+actor "Користувач" as User
+
+node "Вебсервер Javalin, порт 8080" as Server {
+  package "view" {
+    [Вебсторінка\nindex.html, script.js, style.css] as Page
+    [FoodDeliveryWebView] as WebView
+    [ApiResponse, BasketListBody,\nBasketItemRow, MessageBody] as Responses
+  }
+
+  package "controller" {
+    [FoodDeliveryController] as Controller
+  }
+
+  package "model" {
+    [Order] as Order
+    [BasketItem] as BasketItem
+    [OperationResult, FailureReason,\nStorageException] as Result
+    () "BasketItemStorageService" as StorageApi
+  }
+
+  package "infrastructure" {
+    () "WebServer" as WebServerApi
+    [JavalinWebServer] as Javalin
+    [SqliteBasketItemStorageService] as Sqlite
+    [FoodDeliveryModule, OrderModule] as Modules
+  }
+}
+
+database "SQLite\ntarget/fooddelivery.db\nтаблиця basket_items" as Db
+
+User --> Page : HTTP, браузер
+Page --> Javalin : fetch: GET, POST, PUT, DELETE\n/api/fooddelivery, JSON
+Javalin -up- WebServerApi
+Javalin --> Controller : list(), add(), update(), delete()
+Controller --> Order : методи моделі
+Controller --> BasketItem : створює зі значень запиту
+Controller --> WebView : готує відповідь
+WebView --> Responses : код стану й дані
+Order *-- BasketItem
+Order --> Result : повертає
+Order --> StorageApi : через @Inject-конструктор
+Sqlite -up- StorageApi
+Sqlite --> Db : SQL через JDBC
+Modules ..> StorageApi : bind(...).to(Sqlite...)
+Modules ..> WebServerApi : bind(...).to(Javalin...)
+@enduml

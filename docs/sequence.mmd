@@ -1,118 +1,148 @@
 sequenceDiagram
     autonumber
     participant main as Main
-    participant guice as Guice
-    participant module as FoodDeliveryModule
     participant injector as Injector
-    participant orderModule as OrderModule
-    participant orderInjector as Injector (замовлення)
-    participant storage as SqliteBasketItemStorageService
-    participant customer as Customer
-    participant order as Order
-    participant restaurant as PartnerRestaurant
-    participant courier as Courier
-    participant delivery as Delivery
-    participant mapping as MappingService
-    participant review as Review
-    participant orderStatus as OrderStatus
-    participant basketItem as BasketItem
-    participant page as BasketItemsWebPage
+    actor user as Користувач
+    box view
+        participant page as Вебсторінка (index.html, script.js)
+    end
+    box infrastructure
+        participant server as JavalinWebServer
+    end
+    box controller
+        participant controller as FoodDeliveryController
+    end
+    box model
+        participant order as Order
+        participant item as BasketItem
+    end
+    box infrastructure
+        participant storage as SqliteBasketItemStorageService
+        participant db as База даних SQLite (basket_items)
+    end
+    box view
+        participant view as FoodDeliveryWebView
+    end
 
-    Note over main,injector: Google Guice: один кореневий Injector на запуск програми
-    main->>module: FoodDeliveryModule()
-    main->>guice: createInjector(module)
-    guice->>module: configure()
-    module->>module: bind(BasketItemStorageService).to(SqliteBasketItemStorageService).in(Singleton)
-    guice-->>main: injector
+    Note over main,injector: Запуск: консольних сценаріїв немає, програма одразу відкриває вебсервер
+    main->>injector: Guice.createInjector(new FoodDeliveryModule())
+    main->>injector: createChildInjector(new OrderModule("O-001", customer, restaurant, "18:30"))
+    main->>injector: getInstance(Order.class)
+    injector->>storage: SqliteBasketItemStorageService(connection)
+    storage->>db: CREATE TABLE IF NOT EXISTS basket_items
+    injector->>order: Order(id, customer, restaurant, time, storage)
+    injector-->>main: order (стан «Чернетка»)
+    main->>view: new FoodDeliveryWebView()
+    main->>controller: new FoodDeliveryController(order, view)
+    main->>injector: getInstance(WebServer.class)
+    injector-->>main: JavalinWebServer (Singleton)
+    main->>server: start(controller, 8080)
+    server->>server: статичні файли /public, маршрути /api/fooddelivery
+    server-->>main: «Вебсервер запущено: http://localhost:8080»
 
-    Note over main,review: Main по черзі запускає 4 сценарії: 1 успішний, 2 порожній кошик, 3 відхилення рестораном, 4 неможливість забору
-    main->>customer: Customer(id, name, address)
-    main->>restaurant: PartnerRestaurant(id, name)
-    opt Сценарії 1 і 4
-        main->>courier: Courier(id, name, availability)
-    end
-    Note over main,order: createOrder(...): замовлення створює Injector замість оператора new
-    main->>orderModule: OrderModule(id, customer, restaurant, requestedDeliveryTime)
-    main->>injector: createChildInjector(orderModule)
-    injector->>orderModule: configure()
-    injector-->>main: orderInjector
-    main->>orderInjector: getInstance(Order.class)
-    opt Перше замовлення запуску: одиночні об'єкти ще не створено
-        orderInjector->>module: provideConnection()
-        module-->>orderInjector: connection
-        orderInjector->>storage: SqliteBasketItemStorageService(connection)
-        storage->>storage: createTableIfMissing()
-    end
-    orderInjector->>order: Order(id, customer, restaurant, requestedDeliveryTime, storage)
-    Note over orderInjector,order: Constructor Injection (@Inject): поле basketItemStorage final, тип — інтерфейс BasketItemStorageService
-    orderInjector-->>main: order
-    opt Сценарії 1, 3 і 4
-        main->>order: addItem(item)
-        order->>storage: saveBasketItem(id, lineNumber, item)
-        storage->>storage: INSERT ... ON CONFLICT DO UPDATE
-    end
-    opt Сценарій 1
-        main->>order: addItem(dishName, quantity)
-        order->>basketItem: BasketItem(dishName, quantity, DEFAULT_UNIT_PRICE)
-        order->>order: addItem(item)
-        order->>storage: saveBasketItem(id, lineNumber, item)
-    end
-    opt Сценарій 1
-        main->>order: getItems()
-        main->>basketItem: getDishName()
-        main->>basketItem: getQuantity()
-        main->>basketItem: getUnitPrice()
-        main->>order: getRequestedDeliveryTime()
-    end
-    main->>customer: placeOrder(order)
-    customer->>order: submit()
-    Note over order: Подати можна лише непорожній кошик із часом HH:mm від 10:00 до 22:00
+    Note over user,view: Читання (GET): після відкриття сторінки й після кожної зміни
+    user->>page: відкриває http://localhost:8080/
+    page->>server: GET /api/fooddelivery
+    server->>controller: list()
+    controller->>order: listBasketItems()
+    order->>storage: findBasketItems("O-001")
+    storage->>db: SELECT ... WHERE order_id = ? ORDER BY line_number
+    db-->>storage: рядки таблиці
+    storage-->>order: List<BasketItem>
+    order-->>controller: OperationResult.listed(items)
+    controller->>view: list(orderId, result)
+    view-->>controller: ApiResponse(200, BasketListBody)
+    controller-->>server: ApiResponse
+    server-->>page: 200, JSON {orderId, items}
+    page-->>user: таблиця або «Кошик порожній...»
 
-    alt Сценарій 2: кошик порожній
-        main->>order: getStatus()
-        main->>orderStatus: getDisplayName()
-    else Сценарій 3: ресторан відхиляє замовлення
-        main->>restaurant: rejectOrder(order, reason)
-        restaurant->>order: reject(reason)
-        main->>order: getStatus()
-        main->>orderStatus: getDisplayName()
-    else Сценарії 1 і 4: ресторан підтверджує замовлення
-        main->>restaurant: confirmOrder(order)
-        restaurant->>order: confirm()
-        main->>restaurant: startPreparing(order)
-        restaurant->>order: startPreparing()
-        main->>restaurant: markReady(order)
-        restaurant->>order: markReady()
-        main->>mapping: MappingService()
-        main->>delivery: Delivery(id, order, mappingService)
-        delivery->>order: attachDelivery(delivery)
-        main->>courier: acceptDelivery(delivery)
-        courier->>delivery: assignCourier(courier)
+    Note over user,view: Додавання (POST)
+    user->>page: заповнює форму, натискає «Додати»
+    page->>server: POST /api/fooddelivery {dishName, quantity, unitPrice}
+    server->>server: readBody(): JSON у значення
+    server->>controller: add(dishName, quantity, unitPrice)
+    controller->>item: new BasketItem(dishName, quantity, unitPrice)
+    alt R1–R3 порушено: порожня назва, кількість чи ціна не більші за 0
+        item-->>controller: IllegalArgumentException(повідомлення)
+        controller->>view: added(OperationResult.failure(VALIDATION, повідомлення))
+    else дані позиції коректні
+        item-->>controller: item
+        controller->>order: addBasketItem(item)
+        alt R5: стан замовлення не «Чернетка»
+            order-->>controller: failure(FORBIDDEN, повідомлення)
+        else стан «Чернетка»
+            order->>storage: containsBasketItem("O-001", dishName)
+            storage->>db: SELECT 1 ... WHERE order_id = ? AND dish_name = ?
+            alt R4: страва вже є в кошику
+                order-->>controller: failure(VALIDATION, повідомлення)
+            else збій бази даних (StorageException)
+                order-->>controller: failure(STORAGE_ERROR, повідомлення)
+            else нова страва
+                order->>storage: addBasketItem("O-001", item)
+                storage->>db: INSERT INTO basket_items ... MAX(line_number) + 1
+                order->>order: syncItems()
+                order-->>controller: success(«Позицію ... додано ...»)
+            end
+        end
+        controller->>view: added(result)
+    end
+    view-->>controller: ApiResponse(201 / 400 / 409 / 500, MessageBody)
+    controller-->>server: ApiResponse
+    server-->>page: код стану, JSON {message}
+    page-->>user: повідомлення [OK] або [ВІДМОВА]
+    page->>server: GET /api/fooddelivery (повторне читання списку)
 
-        alt Сценарій 4: кур'єр не може забрати замовлення
-            main->>delivery: reportObstacle(reason)
-            delivery->>order: markPickupFailed()
-            main->>order: getStatus()
-            main->>orderStatus: getDisplayName()
-        else Сценарій 1: кур'єр забирає замовлення
-            main->>delivery: start()
-            delivery->>order: markInTransit()
-            delivery->>mapping: getRouteDetails(origin, destination)
-            main->>courier: updateDeliveryStatus(status)
-            courier->>delivery: updateStatus(status)
-            main->>delivery: complete()
-            delivery->>order: markDelivered()
-            main->>customer: submitReview(delivery, rating, comment)
-            customer->>review: Review(id, customer, delivery, rating, comment)
-            review->>delivery: registerReview(review)
+    Note over user,view: Виправлення (PUT)
+    user->>page: «Змінити» в рядку, нові кількість і ціна, «Зберегти»
+    page->>server: PUT /api/fooddelivery/{id} {dishName, quantity, unitPrice}
+    server->>controller: update(id, dishName, quantity, unitPrice)
+    controller->>item: new BasketItem(dishName, quantity, unitPrice)
+    alt R1–R3 порушено
+        controller->>view: updated(failure(VALIDATION, повідомлення))
+    else дані позиції коректні
+        controller->>order: updateBasketItem(id, item)
+        alt R5: стан не «Чернетка»
+            order-->>controller: failure(FORBIDDEN)
+        else стан «Чернетка»
+            order->>storage: containsBasketItem("O-001", id)
+            storage->>db: SELECT 1 ...
+            alt R6: позиції немає
+                order-->>controller: failure(NOT_FOUND)
+            else R7: назва в тілі не дорівнює {id}
+                order-->>controller: failure(VALIDATION)
+            else позиція є, назва та сама
+                order->>storage: updateBasketItem("O-001", item)
+                storage->>db: UPDATE basket_items SET quantity, unit_price WHERE order_id = ? AND dish_name = ?
+                order->>order: syncItems()
+                order-->>controller: success(«Позицію ... змінено ...»)
+            end
+        end
+        controller->>view: updated(result)
+    end
+    view-->>controller: ApiResponse(200 / 400 / 404 / 409 / 500, MessageBody)
+    controller-->>server: ApiResponse
+    server-->>page: код стану, JSON {message}
+    page->>server: GET /api/fooddelivery (повторне читання списку)
+
+    Note over user,view: Видалення (DELETE)
+    user->>page: «Видалити» в рядку
+    page->>server: DELETE /api/fooddelivery/{id}
+    server->>controller: delete(id)
+    controller->>order: deleteBasketItem(id)
+    alt R5: стан не «Чернетка»
+        order-->>controller: failure(FORBIDDEN)
+    else стан «Чернетка»
+        order->>storage: deleteBasketItem("O-001", id)
+        storage->>db: DELETE FROM basket_items WHERE order_id = ? AND dish_name = ?
+        alt R6: жоден рядок не видалено
+            order-->>controller: failure(NOT_FOUND)
+        else рядок видалено
+            order->>order: syncItems()
+            order-->>controller: success(«Позицію ... видалено ...»)
         end
     end
-
-    Note over main,page: Після чотирьох сценаріїв: читання з бази даних і вебсторінка
-    main->>injector: getInstance(BasketItemStorageService.class)
-    injector-->>main: storage
-    main->>storage: findBasketItemsByOrder()
-    storage->>storage: SELECT ... ORDER BY order_id, line_number
-    storage-->>main: itemsByOrder
-    main->>page: BasketItemsWebPage()
-    main->>page: write(itemsByOrder, target/basket-items.html)
+    controller->>view: deleted(result)
+    view-->>controller: ApiResponse(200 / 404 / 409 / 500, MessageBody)
+    controller-->>server: ApiResponse
+    server-->>page: код стану, JSON {message}
+    page->>server: GET /api/fooddelivery (повторне читання списку)

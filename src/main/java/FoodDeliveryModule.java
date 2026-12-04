@@ -9,8 +9,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- * Модуль Google Guice: прив'язує інтерфейс сервісу збереження позицій кошика
- * до реалізації на SQLite і надає з'єднання з файлом бази даних у теці target.
+ * Модуль Google Guice (інфраструктура): прив'язує інтерфейс сервісу збереження позицій
+ * кошика до реалізації на SQLite, інтерфейс вебсервера до реалізації на Javalin і надає
+ * з'єднання з файлом бази даних у теці target. Класи предметної області (Order) тут
+ * не прив'язуються як Singleton: Singleton лише для інфраструктури.
  */
 public final class FoodDeliveryModule extends AbstractModule {
     static final String DATABASE_URL = "jdbc:sqlite:target/fooddelivery.db";
@@ -19,6 +21,8 @@ public final class FoodDeliveryModule extends AbstractModule {
     protected void configure() {
         // Інверсія залежностей: Order знає лише інтерфейс, а реалізацію обирає модуль
         bind(BasketItemStorageService.class).to(SqliteBasketItemStorageService.class).in(Singleton.class);
+        // Main знає лише інтерфейс вебсервера; заміна Javalin змінює тільки цей рядок
+        bind(WebServer.class).to(JavalinWebServer.class).in(Singleton.class);
     }
 
     /** З'єднання неможливо отримати прив'язкою, тому його створює метод @Provides. */
