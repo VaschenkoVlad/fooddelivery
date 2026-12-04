@@ -1,3 +1,5 @@
+import com.google.inject.Inject;
+import com.google.inject.name.Named;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -16,12 +18,19 @@ public final class Order {
     private final List<BasketItem> items = new ArrayList<>();
     private OrderStatus status = OrderStatus.Draft;
     private Delivery delivery;
+    // Залежність від абстракції сервісу збереження; впроваджується через конструктор
+    private final BasketItemStorageService basketItemStorage;
 
-    public Order(String id, Customer customer, PartnerRestaurant restaurant, String requestedDeliveryTime) {
+    @Inject
+    public Order(@Named("orderId") String id, Customer customer, PartnerRestaurant restaurant,
+                 @Named("requestedDeliveryTime") String requestedDeliveryTime,
+                 BasketItemStorageService basketItemStorage) {
         this.id = DeliveryParticipant.requireText(id, "Ідентифікатор замовлення");
         this.customer = Objects.requireNonNull(customer, "Замовник не може бути null.");
         this.restaurant = Objects.requireNonNull(restaurant, "Ресторан не може бути null.");
         this.requestedDeliveryTime = requestedDeliveryTime;
+        this.basketItemStorage = Objects.requireNonNull(basketItemStorage,
+                "Сервіс збереження позицій кошика не може бути null.");
     }
 
     public Order addItem(BasketItem item) {
@@ -30,6 +39,8 @@ public final class Order {
             throw new IllegalStateException("Позиції можна додавати лише до чернетки замовлення.");
         }
         items.add(item);
+        // Ціле композиції передає частину на збереження через інтерфейс сервісу
+        basketItemStorage.saveBasketItem(id, items.size(), item);
         return this;
     }
 

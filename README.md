@@ -2,13 +2,30 @@
 
 Навчальний консольний прототип на Java демонструє роботу замовника, ресторану-партнера та кур'єра: оформлення кошика, підтвердження й приготування замовлення, доставку та відгук. Після успішного сценарію програма показує порожній кошик, відхилення рестораном і неможливість забору.
 
-Це лише імітація: дані зберігаються в пам'яті, маршрут показано повідомленням. Програма не використовує мережу, базу даних, оплату, реальне відстеження чи сторонні бібліотеки. Потрібен JDK 17 або новіший.
+Позиції кошика (`BasketItem`) зберігаються в базі даних SQLite. Замовлення (`Order`) залежить лише від інтерфейсу `BasketItemStorageService`, а реалізацію `SqliteBasketItemStorageService` і з'єднання з базою даних надає модуль Google Guice `FoodDeliveryModule` (принцип інверсії залежностей, впровадження через конструктор). Кожне замовлення створюється викликом `getInstance(Order.class)` об'єкта `Injector`. Після сценаріїв програма читає позиції з бази даних і записує вебсторінку з таблицею.
 
-Виконайте з кореня репозиторію у PowerShell:
+Доставка, маршрут і оплата, як і раніше, лише імітуються повідомленнями в консолі.
+
+## Вимоги
+
+- JDK 21 або новіший;
+- Maven 3.9 або новіший (бібліотеки Google Guice 7.0.0 і sqlite-jdbc Maven завантажує сам з Maven Central).
+
+## Збирання й запуск
+
+З кореня репозиторію у Windows PowerShell:
 
 ```powershell
-$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
-$sources = Get-ChildItem .\src -Filter *.java | ForEach-Object { $_.FullName }
-javac --release 17 -encoding UTF-8 -d .\out $sources
-java "-Dfile.encoding=UTF-8" -cp .\out Main
+chcp 65001
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+mvn clean compile exec:java
 ```
+
+У GitHub Codespace (bash) достатньо `mvn clean compile exec:java`.
+
+## Результати запуску
+
+- база даних: `target/fooddelivery.db`, таблиця `basket_items` (відкривається у VS Code розширенням SQLite Viewer);
+- вебсторінка: `target/basket-items.html` (відкривається через Live Server або напряму в браузері).
+
+Тека `target` записана в `.gitignore`. Команда `mvn clean` видаляє її разом з базою даних і вебсторінкою, наступний запуск створює їх знову.

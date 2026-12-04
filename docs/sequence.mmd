@@ -1,6 +1,12 @@
 sequenceDiagram
     autonumber
     participant main as Main
+    participant guice as Guice
+    participant module as FoodDeliveryModule
+    participant injector as Injector
+    participant orderModule as OrderModule
+    participant orderInjector as Injector (замовлення)
+    participant storage as SqliteBasketItemStorageService
     participant customer as Customer
     participant order as Order
     participant restaurant as PartnerRestaurant
@@ -10,6 +16,14 @@ sequenceDiagram
     participant review as Review
     participant orderStatus as OrderStatus
     participant basketItem as BasketItem
+    participant page as BasketItemsWebPage
+
+    Note over main,injector: Google Guice: один кореневий Injector на запуск програми
+    main->>module: FoodDeliveryModule()
+    main->>guice: createInjector(module)
+    guice->>module: configure()
+    module->>module: bind(BasketItemStorageService).to(SqliteBasketItemStorageService).in(Singleton)
+    guice-->>main: injector
 
     Note over main,review: Main по черзі запускає 4 сценарії: 1 успішний, 2 порожній кошик, 3 відхилення рестораном, 4 неможливість забору
     main->>customer: Customer(id, name, address)
@@ -17,12 +31,31 @@ sequenceDiagram
     opt Сценарії 1 і 4
         main->>courier: Courier(id, name, availability)
     end
-    main->>order: Order(id, customer, restaurant, requestedDeliveryTime)
+    Note over main,order: createOrder(...): замовлення створює Injector замість оператора new
+    main->>orderModule: OrderModule(id, customer, restaurant, requestedDeliveryTime)
+    main->>injector: createChildInjector(orderModule)
+    injector->>orderModule: configure()
+    injector-->>main: orderInjector
+    main->>orderInjector: getInstance(Order.class)
+    opt Перше замовлення запуску: одиночні об'єкти ще не створено
+        orderInjector->>module: provideConnection()
+        module-->>orderInjector: connection
+        orderInjector->>storage: SqliteBasketItemStorageService(connection)
+        storage->>storage: createTableIfMissing()
+    end
+    orderInjector->>order: Order(id, customer, restaurant, requestedDeliveryTime, storage)
+    Note over orderInjector,order: Constructor Injection (@Inject): поле basketItemStorage final, тип — інтерфейс BasketItemStorageService
+    orderInjector-->>main: order
     opt Сценарії 1, 3 і 4
         main->>order: addItem(item)
+        order->>storage: saveBasketItem(id, lineNumber, item)
+        storage->>storage: INSERT ... ON CONFLICT DO UPDATE
     end
     opt Сценарій 1
         main->>order: addItem(dishName, quantity)
+        order->>basketItem: BasketItem(dishName, quantity, DEFAULT_UNIT_PRICE)
+        order->>order: addItem(item)
+        order->>storage: saveBasketItem(id, lineNumber, item)
     end
     opt Сценарій 1
         main->>order: getItems()
@@ -74,3 +107,12 @@ sequenceDiagram
             review->>delivery: registerReview(review)
         end
     end
+
+    Note over main,page: Після чотирьох сценаріїв: читання з бази даних і вебсторінка
+    main->>injector: getInstance(BasketItemStorageService.class)
+    injector-->>main: storage
+    main->>storage: findBasketItemsByOrder()
+    storage->>storage: SELECT ... ORDER BY order_id, line_number
+    storage-->>main: itemsByOrder
+    main->>page: BasketItemsWebPage()
+    main->>page: write(itemsByOrder, target/basket-items.html)

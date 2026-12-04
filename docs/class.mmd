@@ -78,7 +78,8 @@ classDiagram
         -items: List~BasketItem~
         -status: OrderStatus
         -delivery: Delivery
-        +Order(id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)
+        -basketItemStorage: BasketItemStorageService
+        +Order(id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String, basketItemStorage: BasketItemStorageService)
         +addItem(item: BasketItem) Order
         +addItem(dishName: String, quantity: int) Order
         +submit() void
@@ -158,13 +159,72 @@ classDiagram
     }
 
     class Main {
+        -WEB_PAGE: Path$
         -Main()
         +main(args: String[])$ void
-        -demonstrateSuccessfulDelivery()$ void
-        -demonstrateEmptyBasket()$ void
-        -demonstrateRestaurantRejection()$ void
-        -demonstratePickupFailure()$ void
+        -createOrder(injector: Injector, id: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)$ Order
+        -demonstrateSuccessfulDelivery(injector: Injector)$ void
+        -demonstrateEmptyBasket(injector: Injector)$ void
+        -demonstrateRestaurantRejection(injector: Injector)$ void
+        -demonstratePickupFailure(injector: Injector)$ void
+        -publishBasketItemsPage(injector: Injector)$ void
+        -refusalMessage(error: RuntimeException)$ String
         -printScenario(title: String)$ void
+    }
+
+    class BasketItemStorageService {
+        <<interface>>
+        +saveBasketItem(orderId: String, lineNumber: int, item: BasketItem) void
+        +findBasketItemsByOrder() Map~String, List~BasketItem~~
+    }
+
+    class SqliteBasketItemStorageService {
+        -connection: Connection
+        +SqliteBasketItemStorageService(connection: Connection)
+        -createTableIfMissing() void
+        +saveBasketItem(orderId: String, lineNumber: int, item: BasketItem) void
+        +findBasketItemsByOrder() Map~String, List~BasketItem~~
+    }
+
+    class AbstractModule {
+        <<abstract>>
+        #configure()* void
+        #bind(type: Class) LinkedBindingBuilder
+    }
+
+    class FoodDeliveryModule {
+        ~DATABASE_URL: String$
+        #configure() void
+        ~provideConnection() Connection
+    }
+
+    class OrderModule {
+        -orderId: String
+        -customer: Customer
+        -restaurant: PartnerRestaurant
+        -requestedDeliveryTime: String
+        +OrderModule(orderId: String, customer: Customer, restaurant: PartnerRestaurant, requestedDeliveryTime: String)
+        #configure() void
+    }
+
+    class Guice {
+        +createInjector(modules: Module[])$ Injector
+    }
+
+    class Injector {
+        <<interface>>
+        +getInstance(type: Class~T~) T
+        +createChildInjector(modules: Module[]) Injector
+    }
+
+    class Connection {
+        <<interface>>
+    }
+
+    class BasketItemsWebPage {
+        +write(itemsByOrder: Map~String, List~BasketItem~~, file: Path) void
+        -money(value: double)$ String
+        -escape(text: String)$ String
     }
 
     DeliveryParticipant <|-- Customer
@@ -191,14 +251,39 @@ classDiagram
     Main ..> Customer : створює
     Main ..> PartnerRestaurant : створює
     Main ..> Courier : створює
-    Main ..> Order : створює
+    Main ..> Order : отримує з Injector
     Main ..> BasketItem : створює
     Main ..> Delivery : створює
     Main ..> MappingService : створює
     Main ..> OrderStatus : показує стан
+    Main ..> Guice : createInjector()
+    Main ..> Injector : getInstance(...)
+    Main ..> FoodDeliveryModule : створює
+    Main ..> OrderModule : створює
+    Main ..> BasketItemStorageService : читає позиції
+    Main ..> BasketItemsWebPage : створює
+
+    BasketItemStorageService <|.. SqliteBasketItemStorageService : реалізує
+    AbstractModule <|-- FoodDeliveryModule
+    AbstractModule <|-- OrderModule
+    Order ..> BasketItemStorageService : saveBasketItem() через @Inject-конструктор
+    FoodDeliveryModule ..> BasketItemStorageService : bind(...)
+    FoodDeliveryModule ..> SqliteBasketItemStorageService : .to(...)
+    FoodDeliveryModule ..> Connection : @Provides
+    SqliteBasketItemStorageService --> Connection : SQL-запити
+    SqliteBasketItemStorageService ..> BasketItem : зберігає й читає
+    OrderModule ..> Customer : bind(...).toInstance(...)
+    OrderModule ..> PartnerRestaurant : bind(...).toInstance(...)
+    Guice ..> Injector : створює
+    Injector ..> AbstractModule : configure()
+    Injector ..> Order : створює й впроваджує залежність
+    Injector ..> SqliteBasketItemStorageService : створює (Singleton)
+    BasketItemsWebPage ..> BasketItem : формує таблицю
 
     note for DeliveryParticipant "getId() і getName() є final. Customer, Courier і PartnerRestaurant перевизначають getDeliveryStatus()."
-    note for Order "addItem(item) та addItem(dishName, quantity) — перевантажені варіанти. Подати можна лише непорожній кошик із часом HH:mm від 10:00 до 22:00."
+    note for Order "Constructor Injection: @Inject-конструктор, поле basketItemStorage final;<br>addItem(item) викликає saveBasketItem(id, items.size(), item).<br>addItem(item) та addItem(dishName, quantity) — перевантажені варіанти.<br>Подати можна лише непорожній кошик із часом HH:mm від 10:00 до 22:00."
     note for Review "Одна оцінка 1–5 на доставку; відгук дозволений лише після Delivered."
     note for Delivery "MappingService передається через конструктор; маршрут імітується. Перешкода блокує завершення до відновлення."
-    note for Main "Запускає один успішний і три невдалі демонстраційні сценарії."
+    note for Main "Створює Injector з FoodDeliveryModule,<br>отримує кожне Order через getInstance(Order.class),<br>запускає 4 сценарії й записує target/basket-items.html."
+    note for FoodDeliveryModule "bind(BasketItemStorageService.class)<br>.to(SqliteBasketItemStorageService.class)<br>.in(Singleton.class)<br>@Provides @Singleton Connection:<br>jdbc:sqlite:target/fooddelivery.db"
+    note for SqliteBasketItemStorageService "Єдиний клас із SQL: CREATE TABLE,<br>INSERT ... ON CONFLICT, SELECT<br>для таблиці basket_items."
