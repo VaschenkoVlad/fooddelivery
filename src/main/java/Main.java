@@ -26,7 +26,7 @@ public final class Main {
             // Контролер отримує модель і вигляд через конструктор
             FoodDeliveryController controller = new FoodDeliveryController(order, new FoodDeliveryWebView());
 
-            // Вебсервер — інфраструктура: Main знає лише інтерфейс WebServer
+            // Вебсервер належить до інфраструктури: Main знає лише інтерфейс WebServer
             WebServer server = injector.getInstance(WebServer.class);
             startServer(server, controller);
         } catch (ProvisionException | CreationException e) {

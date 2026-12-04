@@ -115,7 +115,7 @@ public final class Order {
         }
     }
 
-    // Джерело даних — база даних: колекція items повторює збережені позиції замовлення
+    // Джерело даних - база даних, колекція items повторює збережені позиції замовлення
     private void syncItems() {
         List<BasketItem> stored = basketItemStorage.findBasketItems(id);
         items.clear();
