@@ -1,4 +1,11 @@
-# Java
+# Node.js і TypeScript
+node_modules/
+dist/
+
+# База даних SQLite (замість теки target Java-версії)
+data/
+
+# Java (тека legacy-java лише для читання й не збирається)
 target/
 *.class
 *.jar

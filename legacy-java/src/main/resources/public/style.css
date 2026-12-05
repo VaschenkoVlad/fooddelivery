@@ -1,0 +1,230 @@
+/* Стиль «Ретро-термінал»: моноширинний шрифт, зелений текст на чорному тлі, прості рамки.
+   Палітра теми matrix. Прямі кути, без тіней і анімацій. */
+:root {
+    --bg: #0a0e0a;
+    --panel: #0e130d;
+    --row: #141c12;
+    --text: #62ff94;
+    --muted: #8ca391;
+    --border: #2f5d3a;
+    --accent: #2eff6a;
+    --edit: #24f6d9;
+    --danger: #ff4b4b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.terminal-header {
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+}
+
+h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.prompt {
+    margin: 4px 0 0;
+    color: var(--muted);
+}
+
+.prompt::after {
+    content: "_";
+    color: var(--accent);
+}
+
+#order-id {
+    color: var(--text);
+}
+
+main {
+    max-width: 940px;
+    padding: 4px 32px 32px;
+}
+
+h2 {
+    margin: 22px 0 8px;
+    font-size: 15px;
+    font-weight: normal;
+    color: var(--muted);
+}
+
+h2::before {
+    content: "> ";
+    color: var(--accent);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--border);
+}
+
+th,
+td {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    text-align: left;
+}
+
+th {
+    background: var(--panel);
+    color: var(--accent);
+    font-weight: normal;
+    text-transform: uppercase;
+}
+
+td.number {
+    text-align: right;
+}
+
+td.empty {
+    color: var(--muted);
+    text-align: center;
+}
+
+td.actions {
+    white-space: nowrap;
+}
+
+tr.editing {
+    background: var(--row);
+}
+
+tr.editing td:first-child::before {
+    content: "* ";
+    color: var(--edit);
+}
+
+form {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+}
+
+label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--muted);
+}
+
+input {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.form-buttons {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 12px;
+}
+
+.button {
+    padding: 4px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.button:hover {
+    background: var(--accent);
+    color: var(--bg);
+}
+
+.button-secondary {
+    border-color: var(--muted);
+    color: var(--muted);
+}
+
+.button-secondary:hover {
+    background: var(--muted);
+}
+
+td.actions .button {
+    margin-right: 8px;
+    padding: 1px 10px;
+}
+
+.button-edit {
+    border-color: var(--edit);
+    color: var(--edit);
+}
+
+.button-edit:hover {
+    background: var(--edit);
+}
+
+/* Кнопка видалення відрізняється червоним кольором і рамкою */
+.button-delete {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.button-delete:hover {
+    background: var(--danger);
+}
+
+.message {
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-left-width: 6px;
+    background: var(--panel);
+    color: var(--muted);
+}
+
+.status-code {
+    margin-right: 12px;
+}
+
+/* Успіх: зелена рамка й позначка [OK] */
+.message.success {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.message.success::before {
+    content: "[OK] ";
+    color: var(--accent);
+}
+
+/* Відмова: червона рамка, червоний текст і позначка [ВІДМОВА] */
+.message.failure {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.message.failure::before {
+    content: "[ВІДМОВА] ";
+    font-weight: bold;
+}

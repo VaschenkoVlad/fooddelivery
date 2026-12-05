@@ -45,7 +45,7 @@ npm start
 
 - `git diff --stat mvc:src individual:legacy-java/src` — порожній результат (Java-код не змінено).
 - Для тих самих запитів коди стану й повідомлення збігаються з логом практичної роботи №4.
-- Пошук імпортів: `express` лише в `src/infrastructure/express-web-server.ts`; `better-sqlite3` лише в `src/main.ts` і `src/infrastructure/sqlite-basket-item-storage-service.ts`; `SELECT`, `INSERT`, `UPDATE`, `DELETE` лише в `sqlite-basket-item-storage-service.ts`.
+- Пошук імпортів: `express` лише в `src/infrastructure/express-web-server.ts`; `node:sqlite` лише в `src/main.ts` і `src/infrastructure/sqlite-basket-item-storage-service.ts`; `SELECT`, `INSERT`, `UPDATE`, `DELETE` лише в `sqlite-basket-item-storage-service.ts`.
 
 ## 7. Діаграма компонентів
 

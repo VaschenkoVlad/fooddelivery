@@ -1,11 +1,13 @@
 @startuml
-title Служба доставки їжі: вебінтерфейс кошика за шаблоном MVC
+title Служба доставки їжі: вебінтерфейс кошика за шаблоном MVC (TypeScript, Node.js)
 
 actor "Користувач" as User
 
-node "Вебсервер Javalin, порт 8080" as Server {
+node "Node.js 24, вебсервер Express, порт 8080" as Server {
+  [main.ts\nкорінь композиції] as Main
+
   package "view" {
-    [Вебсторінка\nindex.html, script.js, style.css] as Page
+    [Вебсторінка public\nindex.html, script.js, style.css] as Page
     [FoodDeliveryWebView] as WebView
     [ApiResponse, BasketListBody,\nBasketItemRow, MessageBody] as Responses
   }
@@ -18,32 +20,37 @@ node "Вебсервер Javalin, порт 8080" as Server {
     [Order] as Order
     [BasketItem] as BasketItem
     [OperationResult, FailureReason,\nStorageException] as Result
+    [java-text.ts\nformatAmount, trimText, isBlank] as JavaText
     () "BasketItemStorageService" as StorageApi
   }
 
   package "infrastructure" {
     () "WebServer" as WebServerApi
-    [JavalinWebServer] as Javalin
+    [ExpressWebServer] as Express
     [SqliteBasketItemStorageService] as Sqlite
-    [FoodDeliveryModule, OrderModule] as Modules
   }
 }
 
-database "SQLite\ntarget/fooddelivery.db\nтаблиця basket_items" as Db
+database "SQLite (node:sqlite)\ndata/fooddelivery.db\nтаблиця basket_items" as Db
 
 User --> Page : HTTP, браузер
-Page --> Javalin : fetch: GET, POST, PUT, DELETE\n/api/fooddelivery, JSON
-Javalin -up- WebServerApi
-Javalin --> Controller : list(), add(), update(), delete()
+Page --> Express : fetch: GET, POST, PUT, DELETE\n/api/fooddelivery, JSON
+Express -up- WebServerApi
+Express --> Controller : list(), add(), update(), delete()
 Controller --> Order : методи моделі
 Controller --> BasketItem : створює зі значень запиту
 Controller --> WebView : готує відповідь
 WebView --> Responses : код стану й дані
 Order *-- BasketItem
 Order --> Result : повертає
-Order --> StorageApi : через @Inject-конструктор
+Order --> StorageApi : через конструктор
+Order ..> JavaText : суми як у Java
+BasketItem ..> JavaText : назва як у Java
 Sqlite -up- StorageApi
-Sqlite --> Db : SQL через JDBC
-Modules ..> StorageApi : bind(...).to(Sqlite...)
-Modules ..> WebServerApi : bind(...).to(Javalin...)
+Sqlite --> Db : SQL через DatabaseSync
+Main ..> Sqlite : new SqliteBasketItemStorageService(connection)
+Main ..> Order : new Order(..., storage)
+Main ..> Controller : new FoodDeliveryController(order, view)
+Main ..> WebServerApi : new ExpressWebServer().start(controller, 8080)
+Main ..> Db : new DatabaseSync(...)
 @enduml

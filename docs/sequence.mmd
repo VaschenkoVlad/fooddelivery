@@ -1,13 +1,12 @@
 sequenceDiagram
     autonumber
-    participant main as Main
-    participant injector as Injector
+    participant main as main.ts (корінь композиції)
     actor user as Користувач
     box view
         participant page as Вебсторінка (index.html, script.js)
     end
     box infrastructure
-        participant server as JavalinWebServer
+        participant server as ExpressWebServer
     end
     box controller
         participant controller as FoodDeliveryController
@@ -24,21 +23,18 @@ sequenceDiagram
         participant view as FoodDeliveryWebView
     end
 
-    Note over main,injector: Запуск: консольних сценаріїв немає, програма одразу відкриває вебсервер
-    main->>injector: Guice.createInjector(new FoodDeliveryModule())
-    main->>injector: createChildInjector(new OrderModule("O-001", customer, restaurant, "18:30"))
-    main->>injector: getInstance(Order.class)
-    injector->>storage: SqliteBasketItemStorageService(connection)
+    Note over main,db: Запуск (npm start): консольних сценаріїв немає, програма одразу відкриває вебсервер
+    main->>main: openConnection(): mkdirSync("data"), new DatabaseSync("data/fooddelivery.db")
+    main->>storage: new SqliteBasketItemStorageService(connection)
     storage->>db: CREATE TABLE IF NOT EXISTS basket_items
-    injector->>order: Order(id, customer, restaurant, time, storage)
-    injector-->>main: order (стан «Чернетка»)
+    main->>order: new Order("O-001", customer, restaurant, "18:30", storage)
     main->>view: new FoodDeliveryWebView()
     main->>controller: new FoodDeliveryController(order, view)
-    main->>injector: getInstance(WebServer.class)
-    injector-->>main: JavalinWebServer (Singleton)
-    main->>server: start(controller, 8080)
-    server->>server: статичні файли /public, маршрути /api/fooddelivery
-    server-->>main: «Вебсервер запущено: http://localhost:8080»
+    main->>server: new ExpressWebServer()
+    main->>server: await start(controller, 8080)
+    server->>server: createApp(): express.static(public), маршрути /api/fooddelivery
+    server-->>main: подія listening
+    main->>main: «Вебсервер запущено: http://localhost:8080»
 
     Note over user,view: Читання (GET): після відкриття сторінки й після кожної зміни
     user->>page: відкриває http://localhost:8080/
@@ -48,7 +44,7 @@ sequenceDiagram
     order->>storage: findBasketItems("O-001")
     storage->>db: SELECT ... WHERE order_id = ? ORDER BY line_number
     db-->>storage: рядки таблиці
-    storage-->>order: List<BasketItem>
+    storage-->>order: BasketItem[]
     order-->>controller: OperationResult.listed(items)
     controller->>view: list(orderId, result)
     view-->>controller: ApiResponse(200, BasketListBody)
@@ -59,11 +55,11 @@ sequenceDiagram
     Note over user,view: Додавання (POST)
     user->>page: заповнює форму, натискає «Додати»
     page->>server: POST /api/fooddelivery {dishName, quantity, unitPrice}
-    server->>server: readBody(): JSON у значення
+    server->>server: readBody(): текст тіла через JSON.parse у значення
     server->>controller: add(dishName, quantity, unitPrice)
     controller->>item: new BasketItem(dishName, quantity, unitPrice)
     alt R1–R3 порушено: порожня назва, кількість чи ціна не більші за 0
-        item-->>controller: IllegalArgumentException(повідомлення)
+        item-->>controller: RangeError(повідомлення)
         controller->>view: added(OperationResult.failure(VALIDATION, повідомлення))
     else дані позиції коректні
         item-->>controller: item
@@ -94,7 +90,7 @@ sequenceDiagram
 
     Note over user,view: Виправлення (PUT)
     user->>page: «Змінити» в рядку, нові кількість і ціна, «Зберегти»
-    page->>server: PUT /api/fooddelivery/{id} {dishName, quantity, unitPrice}
+    page->>server: PUT /api/fooddelivery/:id {dishName, quantity, unitPrice}
     server->>controller: update(id, dishName, quantity, unitPrice)
     controller->>item: new BasketItem(dishName, quantity, unitPrice)
     alt R1–R3 порушено
@@ -108,7 +104,7 @@ sequenceDiagram
             storage->>db: SELECT 1 ...
             alt R6: позиції немає
                 order-->>controller: failure(NOT_FOUND)
-            else R7: назва в тілі не дорівнює {id}
+            else R7: назва в тілі не дорівнює id
                 order-->>controller: failure(VALIDATION)
             else позиція є, назва та сама
                 order->>storage: updateBasketItem("O-001", item)
@@ -126,7 +122,7 @@ sequenceDiagram
 
     Note over user,view: Видалення (DELETE)
     user->>page: «Видалити» в рядку
-    page->>server: DELETE /api/fooddelivery/{id}
+    page->>server: DELETE /api/fooddelivery/:id
     server->>controller: delete(id)
     controller->>order: deleteBasketItem(id)
     alt R5: стан не «Чернетка»

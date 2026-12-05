@@ -27,7 +27,7 @@
   - композиція `Order` — `BasketItem`, інтерфейс `BasketItemStorageService`, таблиця `basket_items`, впровадження через конструктор — [003 spec.md](../003-guice-sqlite-storage/spec.md), [003 data-model.md](../003-guice-sqlite-storage/data-model.md);
   - модель, вигляд, контролер, маршрути `/api/fooddelivery`, коди стану, правила R1–R7, вебсторінка в стилі «Ретро-термінал», повідомлення запуску — [004 spec.md](../004-fooddelivery-web-mvc/spec.md), [004 contracts/rest-api.md](../004-fooddelivery-web-mvc/contracts/rest-api.md), [004 contracts/web-server.md](../004-fooddelivery-web-mvc/contracts/web-server.md), [README.md](../../README.md);
   - діаграми й CRC-картки — [docs/](../../docs/).
-- **Обраний стек** (відповідники з конституції v3.0.0): TypeScript для Node.js, менеджер пакетів npm (`package.json`, `package-lock.json`), компілятор TypeScript (`tsc`), тестовий фреймворк Vitest, драйвер SQLite better-sqlite3, вебфреймворк Express, корінь композиції `src/main.ts` з ручним зв'язуванням. Конкретні версії визначає план.
+- **Обраний стек** (відповідники з конституції v3.0.1): TypeScript для Node.js, менеджер пакетів npm (`package.json`, `package-lock.json`), компілятор TypeScript (`tsc`), тестовий фреймворк Vitest, вбудований модуль Node.js `node:sqlite` для SQLite, вебфреймворк Express, корінь композиції `src/main.ts` з ручним зв'язуванням. Конкретні версії визначає план.
 
 ## Що змінюється під час перенесення
 
@@ -35,7 +35,7 @@
 2. **Назви**: назви класів, інтерфейсів і переліків зберігаються. Назви методів лишаються в camelCase; гетери атрибутів `getX()` та `isX()` стають властивостями тільки для читання `x`; файли називаються в kebab-case за назвою класу (`basket-item.ts`) і групуються в теки `src/model`, `src/view`, `src/controller`, `src/infrastructure` за пакетами діаграми класів. Повідомлення українською не змінюються.
 3. **Мовні засоби Java**: `enum` → перелік TypeScript; `record` → клас із полями `readonly`; поле `final` → `readonly`; `IllegalArgumentException` → `RangeError`, `NullPointerException` з `Objects.requireNonNull` → `TypeError`, `IllegalStateException` → `Error` з тим самим повідомленням; методи з доступом у межах пакета стають публічними з коментарем, що їх викликають лише класи моделі; `System.out.println` → `console.log`.
 4. **Інверсія залежностей**: модулі Google Guice `FoodDeliveryModule` і `OrderModule` разом із запускним класом `Main` замінюються коренем композиції `src/main.ts`; він відкриває з'єднання з базою даних, створює `SqliteBasketItemStorageService`, `Order` (через конструктор, як у Java), вигляд, контролер і `ExpressWebServer`, а інші модулі реалізацій не створюють.
-5. **Збереження даних**: sqlite-jdbc → better-sqlite3; ті самі SQL-запити й таблиця `basket_items` з тими самими стовпцями; файл бази даних `data/fooddelivery.db` замість `target/fooddelivery.db`; тека `data/` записана в `.gitignore`.
+5. **Збереження даних**: sqlite-jdbc → вбудований модуль `node:sqlite`; ті самі SQL-запити й таблиця `basket_items` з тими самими стовпцями; файл бази даних `data/fooddelivery.db` замість `target/fooddelivery.db`; тека `data/` записана в `.gitignore`.
 6. **Вебсервер**: `JavalinWebServer` (Javalin і Jackson) → `ExpressWebServer` (Express і вбудовані `JSON.parse`/`res.json`); інтерфейс `WebServer` зберігається, бо вебсервер запускає власний код, а не вебфреймворк. Порт 8080, маршрути, коди стану й формат відповідей ті самі.
 7. **Вебсторінка**: `index.html`, `script.js`, `style.css` переносяться з `src/main/resources/public` у теку `public/` без змін.
 8. **Тести**: у Java-версії автоматизованих тестів немає (перевірка задачі 004 була ручною за quickstart.md); у новій версії додаються тести Vitest, які запускаються однією командою `npm test` і не залежать від файлу бази даних.
@@ -58,7 +58,7 @@
 | К8 | `FoodDeliveryWebView` і записи `ApiResponse`, `BasketListBody`, `BasketItemRow`, `MessageBody`: коди 200/201 і 400/404/409/500 (004 FR-008) | `src/view/` | Т: `test/routes.test.ts` |
 | К9 | `FoodDeliveryController`: створює `BasketItem`, викликає модель, передає результат вигляду; відмову R1–R3 передає як `VALIDATION` (004 FR-006) | `src/controller/food-delivery-controller.ts` | Т: `test/routes.test.ts` |
 | К10 | `WebServer` і `JavalinWebServer`: маршрути, перетворення JSON, некоректний JSON → відсутні значення, статичні файли (004 FR-012, FR-013) | `src/infrastructure/web-server.ts`, `express-web-server.ts` (Javalin → Express) | Т: `test/routes.test.ts`; Р: сторінка в браузері |
-| К11 | `SqliteBasketItemStorageService`: єдиний клас із SQL; таблиця `basket_items`, номер нової позиції `MAX + 1` (003, 004 FR-005) | `src/infrastructure/sqlite-basket-item-storage-service.ts` (JDBC → better-sqlite3) | Т: `test/infrastructure/sqlite-basket-item-storage-service.test.ts` |
+| К11 | `SqliteBasketItemStorageService`: єдиний клас із SQL; таблиця `basket_items`, номер нової позиції `MAX + 1` (003, 004 FR-005) | `src/infrastructure/sqlite-basket-item-storage-service.ts` (JDBC → `node:sqlite`) | Т: `test/infrastructure/sqlite-basket-item-storage-service.test.ts` |
 | К12 | `FoodDeliveryModule`, `OrderModule`, `Main`: прив'язки Guice, з'єднання з `target/fooddelivery.db`, замовлення `O-001` у стані «Чернетка», запуск вебсервера (004 FR-014, FR-015) | `src/main.ts` (корінь композиції замість Guice) | Р: запуск `npm start`, файл `data/fooddelivery.db` |
 
 ### Маршрути
@@ -100,6 +100,7 @@
 - **З2**: Числа в JSON-відповіді записуються без `.0` (`150` замість `150.0`); значення ті самі (див. Clarifications).
 - **З3**: Консоль не містить рядків журналу Javalin (slf4j-simple), див. Д1.
 - **З4**: Метод `createApp(controller)` в `ExpressWebServer` доданий для тестів маршрутів; він не змінює маршрутів і викликається з `start()`.
+- **З5**: Доступ до SQLite — вбудований модуль `node:sqlite` (рушій SQLite 3.53.0) замість пакета better-sqlite3, обраного в плані: під час реалізації встановлення better-sqlite3 з `package-lock.json` запустило збирання node-gyp і впало без Visual Studio з C++ (research.md, R4; конституція v3.0.1).
 
 ## Сценарії користувача та тестування
 
@@ -201,7 +202,7 @@
 - **SC-002**: Для однакової послідовності запитів нова версія повертає ті самі коди стану й тексти повідомлень, що й Java-версія.
 - **SC-003**: Кожен рядок таблиці відповідності поведінки має підтвердження тестом або ручною перевіркою.
 - **SC-004**: Вміст теки `legacy-java` збігається з `src` і `pom.xml` гілки `mvc` (команда `git diff mvc:src individual:legacy-java/src` порожня).
-- **SC-005**: Express імпортує лише `express-web-server.ts`; better-sqlite3 — лише корінь композиції й `sqlite-basket-item-storage-service.ts`; SQL-запити є лише в `sqlite-basket-item-storage-service.ts`.
+- **SC-005**: Express імпортує лише `express-web-server.ts`; `node:sqlite` — лише корінь композиції й `sqlite-basket-item-storage-service.ts`; SQL-запити є лише в `sqlite-basket-item-storage-service.ts`.
 
 ## Припущення
 

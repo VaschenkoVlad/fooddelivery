@@ -28,7 +28,7 @@ export interface BasketItemStorageService {
 }
 ```
 
-- Методи синхронні, як у Java: better-sqlite3 виконує запити синхронно.
+- Методи синхронні, як у Java: `DatabaseSync` модуля `node:sqlite` виконує запити синхронно.
 - Якщо SQL-запит не виконався, реалізація кидає `StorageException` з тим самим поясненням українською.
 - `addBasketItem` використовує той самий запит `INSERT … SELECT ?, COALESCE(MAX(line_number), 0) + 1, …`.
 - Підставна реалізація для тестів зберігає позиції в масиві й може імітувати збій бази даних.
